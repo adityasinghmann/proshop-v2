@@ -95,7 +95,7 @@ const config = Object.freeze({
   uploads: {
     cloudinaryUrl: env.CLOUDINARY_URL,
     cloudinaryFolder: env.CLOUDINARY_FOLDER,
-    dir: env.UPLOADS_DIR,
+    dir: path.resolve(env.UPLOADS_DIR),
     maxBytes: Math.round(env.MAX_UPLOAD_MB * 1024 * 1024),
   },
 });

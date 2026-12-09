@@ -85,10 +85,7 @@ root.render(
           deferLoading={true}
           options={{ clientId: 'test', currency: 'USD' }}
         >
-          <RouterProvider
-            router={router}
-            future={{ v7_startTransition: true }}
-          />
+          <RouterProvider router={router} />
         </PayPalScriptProvider>
       </Provider>
     </HelmetProvider>
