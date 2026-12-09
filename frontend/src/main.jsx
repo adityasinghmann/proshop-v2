@@ -4,7 +4,6 @@ import './assets/styles/bootstrap.custom.css';
 import './assets/styles/index.css';
 // import 'bootstrap/dist/css/bootstrap.min.css';
 import App from './App';
-import reportWebVitals from './reportWebVitals';
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -76,7 +75,10 @@ root.render(
   <React.StrictMode>
     <HelmetProvider>
       <Provider store={store}>
-        <PayPalScriptProvider deferLoading={true}>
+        <PayPalScriptProvider
+          deferLoading={true}
+          options={{ clientId: 'test', currency: 'USD' }}
+        >
           <RouterProvider router={router} />
         </PayPalScriptProvider>
       </Provider>
@@ -84,4 +86,3 @@ root.render(
   </React.StrictMode>
 );
 
-reportWebVitals();

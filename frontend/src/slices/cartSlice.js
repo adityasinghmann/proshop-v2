@@ -1,9 +1,22 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { updateCart } from '../utils/cartUtils';
 
-const initialState = localStorage.getItem('cart')
-  ? JSON.parse(localStorage.getItem('cart'))
-  : { cartItems: [], shippingAddress: {}, paymentMethod: 'CashOnDelivery' };
+const emptyCart = () => ({
+  cartItems: [],
+  shippingAddress: {},
+  paymentMethod: 'PayPal',
+});
+
+const loadCart = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('cart'));
+    return saved && Array.isArray(saved.cartItems) ? saved : emptyCart();
+  } catch {
+    return emptyCart();
+  }
+};
+
+const initialState = loadCart();
 
 const cartSlice = createSlice({
   name: 'cart',
@@ -12,7 +25,15 @@ const cartSlice = createSlice({
     addToCart: (state, action) => {
       // NOTE: we don't need user, rating, numReviews or reviews
       // in the cart
-      const { user, rating, numReviews, reviews, ...item } = action.payload;
+      const {
+        _id,
+        name,
+        image,
+        price,
+        countInStock,
+        qty,
+      } = action.payload;
+      const item = { _id, name, image, price, countInStock, qty };
 
       const existItem = state.cartItems.find((x) => x._id === item._id);
 
@@ -38,13 +59,16 @@ const cartSlice = createSlice({
       state.paymentMethod = action.payload;
       localStorage.setItem('cart', JSON.stringify(state));
     },
-    clearCartItems: (state, action) => {
+    clearCartItems: (state) => {
       state.cartItems = [];
       localStorage.setItem('cart', JSON.stringify(state));
     },
     // NOTE: here we need to reset state for when a user logs out so the next
     // user doesn't inherit the previous users cart and shipping
-    resetCart: (state) => (state = initialState),
+    resetCart: () => {
+      localStorage.removeItem('cart');
+      return emptyCart();
+    },
   },
 });
 

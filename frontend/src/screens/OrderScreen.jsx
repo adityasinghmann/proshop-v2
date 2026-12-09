@@ -48,8 +48,8 @@ const OrderScreen = () => {
         paypalDispatch({
           type: 'resetOptions',
           value: {
-            'client-id': paypal.clientId,
-            currency: 'USD',
+            clientId: paypal.clientId,
+            currency: paypal.currency || 'USD',
           },
         });
         paypalDispatch({ type: 'setLoadingStatus', value: 'pending' });

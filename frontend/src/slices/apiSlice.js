@@ -10,6 +10,8 @@ import { logout } from './authSlice'; // Import the logout action
 
 const baseQuery = fetchBaseQuery({
   baseUrl: BASE_URL,
+  // send the httpOnly auth cookie on split (cross-origin) deploys too
+  credentials: 'include',
 });
 
 async function baseQueryWithAuth(args, api, extra) {
@@ -24,5 +26,5 @@ async function baseQueryWithAuth(args, api, extra) {
 export const apiSlice = createApi({
   baseQuery: baseQueryWithAuth, // Use the customized baseQuery
   tagTypes: ['Product', 'Order', 'User'],
-  endpoints: (builder) => ({}),
+  endpoints: () => ({}),
 });
