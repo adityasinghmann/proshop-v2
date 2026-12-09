@@ -1,12 +1,16 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
 const AdminRoute = () => {
   const { userInfo } = useSelector((state) => state.auth);
-  return userInfo && userInfo.isAdmin ? (
-    <Outlet />
-  ) : (
-    <Navigate to='/login' replace />
-  );
+  const { pathname } = useLocation();
+  if (!userInfo)
+    return (
+      <Navigate
+        to={`/login?redirect=${encodeURIComponent(pathname)}`}
+        replace
+      />
+    );
+  return userInfo.isAdmin ? <Outlet /> : <Navigate to='/' replace />;
 };
 export default AdminRoute;

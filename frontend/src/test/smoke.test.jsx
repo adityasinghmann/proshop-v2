@@ -10,7 +10,9 @@ import { passwordProblems, safeRedirect } from '../utils/redirect';
 describe('Product card', () => {
   it('renders name, price and a low-stock badge', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <Product
           product={{
             _id: '1',
