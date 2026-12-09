@@ -16,11 +16,17 @@ export const orderApiSlice = apiSlice.injectEndpoints({
       }),
       keepUnusedDataFor: 5,
     }),
+    createPayPalOrder: builder.mutation({
+      query: (orderId) => ({
+        url: `${ORDERS_URL}/${orderId}/paypal`,
+        method: 'POST',
+      }),
+    }),
     payOrder: builder.mutation({
-      query: ({ orderId, details }) => ({
+      query: ({ orderId, paypalOrderId }) => ({
         url: `${ORDERS_URL}/${orderId}/pay`,
         method: 'PUT',
-        body: details,
+        body: { paypalOrderId },
       }),
     }),
     getPaypalClientId: builder.query({
@@ -30,14 +36,16 @@ export const orderApiSlice = apiSlice.injectEndpoints({
       keepUnusedDataFor: 5,
     }),
     getMyOrders: builder.query({
-      query: () => ({
+      query: ({ page = 1 } = {}) => ({
         url: `${ORDERS_URL}/mine`,
+        params: { page },
       }),
       keepUnusedDataFor: 5,
     }),
     getOrders: builder.query({
-      query: () => ({
+      query: ({ page = 1 } = {}) => ({
         url: ORDERS_URL,
+        params: { page },
       }),
       keepUnusedDataFor: 5,
     }),
@@ -53,6 +61,7 @@ export const orderApiSlice = apiSlice.injectEndpoints({
 export const {
   useCreateOrderMutation,
   useGetOrderDetailsQuery,
+  useCreatePayPalOrderMutation,
   usePayOrderMutation,
   useGetPaypalClientIdQuery,
   useGetMyOrdersQuery,

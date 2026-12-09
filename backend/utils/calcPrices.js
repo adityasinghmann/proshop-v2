@@ -1,34 +1,25 @@
-function addDecimals(num) {
-  return (Math.round(num * 100) / 100).toFixed(2);
-}
+import config from '../config/env.js';
+import { fromCents, toCents } from '../lib/money.js';
 
-// NOTE: the code below has been changed from the course code to fix an issue
-// with type coercion of strings to numbers.
-// Our addDecimals function expects a number and returns a string, so it is not
-// correct to call it passing a string as the argument.
-
-export function calcPrices(orderItems) {
-  // Calculate the items price in whole number (pennies) to avoid issues with
-  // floating point number calculations
-  const itemsPrice = orderItems.reduce(
-    (acc, item) => acc + (item.price * 100 * item.qty) / 100,
+// Computes order totals in integer cents to avoid floating point drift.
+// Items must carry the DB price (never the client's).
+export function calcPrices(orderItems, pricing = config.pricing) {
+  const itemsCents = orderItems.reduce(
+    (acc, item) => acc + toCents(item.price) * item.qty,
     0
   );
+  const shippingCents =
+    itemsCents > toCents(pricing.freeShippingThreshold)
+      ? 0
+      : toCents(pricing.shippingFlatFee);
+  const taxCents = Math.round(itemsCents * pricing.taxRate);
+  const totalCents = itemsCents + shippingCents + taxCents;
 
-  // Calculate the shipping price
-  const shippingPrice = itemsPrice > 100 ? 0 : 10;
-
-  // Calculate the tax price
-  const taxPrice = 0.15 * itemsPrice;
-
-  // Calculate the total price
-  const totalPrice = itemsPrice + shippingPrice + taxPrice;
-
-  // return prices as strings fixed to 2 decimal places
   return {
-    itemsPrice: addDecimals(itemsPrice),
-    shippingPrice: addDecimals(shippingPrice),
-    taxPrice: addDecimals(taxPrice),
-    totalPrice: addDecimals(totalPrice),
+    itemsPrice: fromCents(itemsCents),
+    shippingPrice: fromCents(shippingCents),
+    taxPrice: fromCents(taxCents),
+    totalPrice: fromCents(totalCents),
+    totalCents,
   };
 }
