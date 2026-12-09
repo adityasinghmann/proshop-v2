@@ -5,13 +5,11 @@ import { app, createUser, login } from './helpers.js';
 
 describe('auth & users', () => {
   it('registers with a normalised email and never returns the password', async () => {
-    const res = await request(app)
-      .post('/api/users')
-      .send({
-        name: 'Ada',
-        email: '  Ada@Example.COM ',
-        password: 'Lovelace1',
-      });
+    const res = await request(app).post('/api/users').send({
+      name: 'Ada',
+      email: '  Ada@Example.COM ',
+      password: 'Lovelace1',
+    });
     expect(res.status).toBe(201);
     expect(res.body.email).toBe('ada@example.com');
     expect(res.body).not.toHaveProperty('password');
