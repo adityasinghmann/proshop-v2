@@ -12,6 +12,7 @@ import userRoutes from './routes/userRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { getPayPalConfig } from './controllers/orderController.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import { corsMiddleware, helmetMiddleware } from './middleware/security.js';
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/api/orders', orderRoutes);
   app.use('/api/upload', uploadRoutes);
   app.use('/api/webhooks', webhookRoutes);
+  app.use('/api/admin', adminRoutes);
   app.get('/api/config/paypal', getPayPalConfig);
 
   // Unknown API routes always get a JSON 404, never the SPA's index.html.

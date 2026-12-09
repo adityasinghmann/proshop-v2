@@ -133,7 +133,9 @@ export const seedReviews = {
     [5, 'Sounds incredible out of the box. The gasket mount is real.'],
     [4, 'Heavy, premium, and VIA just works. Wish it shipped with switches.'],
   ],
-  'Atlas 75 Wireless Keyboard': [[5, 'Battery lasts weeks. Function row is a must for me.']],
+  'Atlas 75 Wireless Keyboard': [
+    [5, 'Battery lasts weeks. Function row is a must for me.'],
+  ],
   'Ink Linear Switches (70 pcs)': [[4, 'Very smooth, minimal wobble.']],
   'Midnight PBT Keycap Set': [
     [5, 'Thick PBT and the legends are crisp.'],
