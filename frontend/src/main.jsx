@@ -73,16 +73,7 @@ const router = createBrowserRouter(
       </Route>
       <Route path='*' element={<NotFoundScreen />} />
     </Route>
-  ),
-  {
-    future: {
-      v7_relativeSplatPath: true,
-      v7_fetcherPersist: true,
-      v7_normalizeFormMethod: true,
-      v7_partialHydration: true,
-      v7_skipActionErrorRevalidation: true,
-    },
-  }
+  )
 );
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
