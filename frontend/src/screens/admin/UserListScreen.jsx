@@ -1,86 +1,91 @@
-import React from 'react';
-import { Table, Button } from 'react-bootstrap';
-import { FaTrash, FaEdit, FaCheck, FaTimes } from 'react-icons/fa';
+import { Table, Button, Badge } from 'react-bootstrap';
+import { FaTrash, FaEdit } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { toast } from 'react-toastify';
 import Message from '../../components/Message';
 import Loader from '../../components/Loader';
+import Meta from '../../components/Meta';
 import {
   useDeleteUserMutation,
   useGetUsersQuery,
 } from '../../slices/usersApiSlice';
-import { toast } from 'react-toastify';
-import { Link } from 'react-router-dom';
+import { errorMessage, formatDate, shortId } from '../../utils/format';
 
 const UserListScreen = () => {
   const { data: users, refetch, isLoading, error } = useGetUsersQuery();
-
   const [deleteUser] = useDeleteUserMutation();
+  const { userInfo } = useSelector((state) => state.auth);
 
-  const deleteHandler = async (id) => {
-    if (window.confirm('Are you sure')) {
-      try {
-        await deleteUser(id);
-        refetch();
-      } catch (err) {
-        toast.error(err?.data?.message || err.error);
-      }
+  const deleteHandler = async (user) => {
+    if (!window.confirm(`Delete ${user.email}?`)) return;
+    try {
+      await deleteUser(user._id).unwrap();
+      toast.success('User deleted');
+      refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
   return (
     <>
-      <h1>Users</h1>
+      <Meta title='Users · Admin' />
+      <h1 className='h3 mb-3'>Users</h1>
       {isLoading ? (
         <Loader />
       ) : error ? (
-        <Message variant='danger'>
-          {error?.data?.message || error.error}
-        </Message>
+        <Message variant='danger'>{errorMessage(error)}</Message>
       ) : (
-        <Table striped bordered hover responsive className='table-sm'>
+        <Table hover responsive className='table-sm'>
           <thead>
             <tr>
               <th>ID</th>
-              <th>NAME</th>
-              <th>EMAIL</th>
-              <th>ADMIN</th>
-              <th></th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Joined</th>
+              <th>
+                <span className='visually-hidden'>Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {users.map((user) => (
               <tr key={user._id}>
-                <td>{user._id}</td>
+                <td className='mono'>{shortId(user._id)}</td>
                 <td>{user.name}</td>
                 <td>
                   <a href={`mailto:${user.email}`}>{user.email}</a>
                 </td>
                 <td>
                   {user.isAdmin ? (
-                    <FaCheck style={{ color: 'green' }} />
+                    <Badge bg='primary'>admin</Badge>
                   ) : (
-                    <FaTimes style={{ color: 'red' }} />
+                    <Badge bg='secondary'>customer</Badge>
                   )}
                 </td>
-                <td>
-                  {!user.isAdmin && (
-                    <>
-                      <Button
-                        as={Link}
-                        to={`/admin/user/${user._id}/edit`}
-                        style={{ marginRight: '10px' }}
-                        variant='light'
-                        className='btn-sm'
-                      >
-                        <FaEdit />
-                      </Button>
-                      <Button
-                        variant='danger'
-                        className='btn-sm'
-                        onClick={() => deleteHandler(user._id)}
-                      >
-                        <FaTrash style={{ color: 'white' }} />
-                      </Button>
-                    </>
+                <td className='mono'>{formatDate(user.createdAt)}</td>
+                <td className='text-nowrap'>
+                  <Button
+                    as={Link}
+                    to={`/admin/user/${user._id}/edit`}
+                    variant='outline-light'
+                    size='sm'
+                    className='me-2'
+                    aria-label={`Edit ${user.email}`}
+                  >
+                    <FaEdit aria-hidden='true' />
+                  </Button>
+                  {!user.isAdmin && user._id !== userInfo._id && (
+                    <Button
+                      variant='outline-danger'
+                      size='sm'
+                      onClick={() => deleteHandler(user)}
+                      aria-label={`Delete ${user.email}`}
+                    >
+                      <FaTrash aria-hidden='true' />
+                    </Button>
                   )}
                 </td>
               </tr>

@@ -1,165 +1,140 @@
 import asyncHandler from '../middleware/asyncHandler.js';
 import Product from '../models/productModel.js';
+import Order from '../models/orderModel.js';
+import config from '../config/env.js';
+import { escapeRegex } from '../lib/escapeRegex.js';
+import { conflict, forbidden, notFound } from '../lib/httpError.js';
+import { removeStoredImage } from '../services/storage.js';
 
-// @desc    Fetch all products
-// @route   GET /api/products
+const LIST_FIELDS = '-reviews -user';
+
+// @desc    Fetch all products (paginated, optional keyword search)
+// @route   GET /api/products?keyword=&pageNumber=
 // @access  Public
-const getProducts = asyncHandler(async (req, res) => {
-  const pageSize = process.env.PAGINATION_LIMIT;
-  const page = Number(req.query.pageNumber) || 1;
+export const getProducts = asyncHandler(async (req, res) => {
+  const pageSize = config.pageSize;
+  const { keyword, pageNumber: page } = req.query;
 
-  const keyword = req.query.keyword
-    ? {
-        name: {
-          $regex: req.query.keyword,
-          $options: 'i',
-        },
-      }
+  const filter = keyword
+    ? { name: { $regex: escapeRegex(keyword), $options: 'i' } }
     : {};
 
-  const count = await Product.countDocuments({ ...keyword });
-  const products = await Product.find({ ...keyword })
-    .limit(pageSize)
-    .skip(pageSize * (page - 1));
+  const [count, products] = await Promise.all([
+    Product.countDocuments(filter),
+    Product.find(filter)
+      .select(LIST_FIELDS)
+      .sort({ createdAt: -1 })
+      .limit(pageSize)
+      .skip(pageSize * (page - 1))
+      .lean(),
+  ]);
 
-  res.json({ products, page, pages: Math.ceil(count / pageSize) });
+  res.json({ products, page, pages: Math.max(1, Math.ceil(count / pageSize)) });
 });
 
 // @desc    Fetch single product
 // @route   GET /api/products/:id
 // @access  Public
-const getProductById = asyncHandler(async (req, res) => {
-  // NOTE: checking for valid ObjectId to prevent CastError moved to separate
-  // middleware. See README for more info.
-
-  const product = await Product.findById(req.params.id);
-  if (product) {
-    return res.json(product);
-  } else {
-    // NOTE: this will run if a valid ObjectId but no product was found
-    // i.e. product may be null
-    res.status(404);
-    throw new Error('Product not found');
-  }
+export const getProductById = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id).select('-user').lean();
+  if (!product) throw notFound('Product not found');
+  res.json(product);
 });
 
-// @desc    Create a product
+// @desc    Create a product (draft with sample values)
 // @route   POST /api/products
 // @access  Private/Admin
-const createProduct = asyncHandler(async (req, res) => {
-  const product = new Product({
+export const createProduct = asyncHandler(async (req, res) => {
+  const product = await Product.create({
     name: 'Sample name',
     price: 0,
     user: req.user._id,
-    image: '/images/sample.jpg',
+    image: '/images/sample.svg',
     brand: 'Sample brand',
     category: 'Sample category',
     countInStock: 0,
     numReviews: 0,
     description: 'Sample description',
   });
-
-  const createdProduct = await product.save();
-  res.status(201).json(createdProduct);
+  res.status(201).json(product);
 });
 
-// @desc    Update a product
+// @desc    Update a product (validated partial update)
 // @route   PUT /api/products/:id
 // @access  Private/Admin
-const updateProduct = asyncHandler(async (req, res) => {
-  const { name, price, description, image, brand, category, countInStock } =
-    req.body;
-
+export const updateProduct = asyncHandler(async (req, res) => {
   const product = await Product.findById(req.params.id);
-
-  if (product) {
-    product.name = name;
-    product.price = price;
-    product.description = description;
-    product.image = image;
-    product.brand = brand;
-    product.category = category;
-    product.countInStock = countInStock;
-
-    const updatedProduct = await product.save();
-    res.json(updatedProduct);
-  } else {
-    res.status(404);
-    throw new Error('Product not found');
+  if (!product) throw notFound('Product not found');
+  const previousImage = product.image;
+  product.set(req.body);
+  const updated = await product.save();
+  if (req.body.image && req.body.image !== previousImage) {
+    await removeStoredImage(previousImage, req.log);
   }
+  res.json(updated);
 });
 
 // @desc    Delete a product
 // @route   DELETE /api/products/:id
 // @access  Private/Admin
-const deleteProduct = asyncHandler(async (req, res) => {
-  const product = await Product.findById(req.params.id);
-
-  if (product) {
-    await Product.deleteOne({ _id: product._id });
-    res.json({ message: 'Product removed' });
-  } else {
-    res.status(404);
-    throw new Error('Product not found');
-  }
+export const deleteProduct = asyncHandler(async (req, res) => {
+  const product = await Product.findByIdAndDelete(req.params.id);
+  if (!product) throw notFound('Product not found');
+  await removeStoredImage(product.image, req.log);
+  res.json({ message: 'Product removed' });
 });
 
-// @desc    Create new review
+// @desc    Create new review (verified buyers only, one per user)
 // @route   POST /api/products/:id/reviews
 // @access  Private
-const createProductReview = asyncHandler(async (req, res) => {
+export const createProductReview = asyncHandler(async (req, res) => {
   const { rating, comment } = req.body;
+  const productId = req.params.id;
 
-  const product = await Product.findById(req.params.id);
+  if (!(await Product.exists({ _id: productId })))
+    throw notFound('Product not found');
 
-  if (product) {
-    const alreadyReviewed = product.reviews.find(
-      (r) => r.user.toString() === req.user._id.toString()
-    );
+  const purchased = await Order.exists({
+    user: req.user._id,
+    isPaid: true,
+    'orderItems.product': productId,
+  });
+  if (!purchased)
+    throw forbidden('Only customers who bought this product can review it');
 
-    if (alreadyReviewed) {
-      res.status(400);
-      throw new Error('Product already reviewed');
-    }
+  // Atomic "one review per user": the push only matches if this user has no
+  // review yet, so two parallel requests cannot both succeed.
+  const pushed = await Product.updateOne(
+    { _id: productId, 'reviews.user': { $ne: req.user._id } },
+    {
+      $push: {
+        reviews: { name: req.user.name, rating, comment, user: req.user._id },
+      },
+    },
+    { runValidators: true }
+  );
+  if (pushed.modifiedCount !== 1) throw conflict('Product already reviewed');
 
-    const review = {
-      name: req.user.name,
-      rating: Number(rating),
-      comment,
-      user: req.user._id,
-    };
+  await Product.updateOne({ _id: productId }, [
+    {
+      $set: {
+        numReviews: { $size: '$reviews' },
+        rating: { $round: [{ $ifNull: [{ $avg: '$reviews.rating' }, 0] }, 2] },
+      },
+    },
+  ]);
 
-    product.reviews.push(review);
-
-    product.numReviews = product.reviews.length;
-
-    product.rating =
-      product.reviews.reduce((acc, item) => item.rating + acc, 0) /
-      product.reviews.length;
-
-    await product.save();
-    res.status(201).json({ message: 'Review added' });
-  } else {
-    res.status(404);
-    throw new Error('Product not found');
-  }
+  res.status(201).json({ message: 'Review added' });
 });
 
 // @desc    Get top rated products
 // @route   GET /api/products/top
 // @access  Public
-const getTopProducts = asyncHandler(async (req, res) => {
-  const products = await Product.find({}).sort({ rating: -1 }).limit(3);
-
+export const getTopProducts = asyncHandler(async (_req, res) => {
+  const products = await Product.find({})
+    .select(LIST_FIELDS)
+    .sort({ rating: -1, numReviews: -1 })
+    .limit(3)
+    .lean();
   res.json(products);
 });
-
-export {
-  getProducts,
-  getProductById,
-  createProduct,
-  updateProduct,
-  deleteProduct,
-  createProductReview,
-  getTopProducts,
-};

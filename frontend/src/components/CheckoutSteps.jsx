@@ -1,50 +1,33 @@
-import React from 'react';
-import { Nav } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 
+const STEPS = [
+  ['Sign in', '/login'],
+  ['Shipping', '/shipping'],
+  ['Payment', '/payment'],
+  ['Review', '/placeorder'],
+];
+
 const CheckoutSteps = ({ step1, step2, step3, step4 }) => {
+  const enabled = [step1, step2, step3, step4];
+  const current = enabled.lastIndexOf(true);
   return (
-    <Nav className='justify-content-center mb-4'>
-      <Nav.Item>
-        {step1 ? (
-          <Nav.Link as={Link} to='/login'>
-            Sign In
-          </Nav.Link>
-        ) : (
-          <Nav.Link disabled>Sign In</Nav.Link>
-        )}
-      </Nav.Item>
-
-      <Nav.Item>
-        {step2 ? (
-          <Nav.Link as={Link} to='/shipping'>
-            Shipping
-          </Nav.Link>
-        ) : (
-          <Nav.Link disabled>Shipping</Nav.Link>
-        )}
-      </Nav.Item>
-
-      <Nav.Item>
-        {step3 ? (
-          <Nav.Link as={Link} to='/payment'>
-            Payment
-          </Nav.Link>
-        ) : (
-          <Nav.Link disabled>Payment</Nav.Link>
-        )}
-      </Nav.Item>
-
-      <Nav.Item>
-        {step4 ? (
-          <Nav.Link as={Link} to='/placeorder'>
-            Place Order
-          </Nav.Link>
-        ) : (
-          <Nav.Link disabled>Place Order</Nav.Link>
-        )}
-      </Nav.Item>
-    </Nav>
+    <nav aria-label='Checkout progress'>
+      <ol className='checkout-steps'>
+        {STEPS.map(([label, to], i) => (
+          <li key={to}>
+            {enabled[i] ? (
+              <Link to={to} aria-current={i === current ? 'step' : undefined}>
+                <span className='font-mono me-1'>0{i + 1}</span> {label}
+              </Link>
+            ) : (
+              <span aria-disabled='true'>
+                <span className='font-mono me-1'>0{i + 1}</span> {label}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 };
 

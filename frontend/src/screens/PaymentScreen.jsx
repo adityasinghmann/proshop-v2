@@ -1,27 +1,23 @@
 import { useState, useEffect } from 'react';
-import { Form, Button, Col } from 'react-bootstrap';
+import { Form, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import FormContainer from '../components/FormContainer';
 import CheckoutSteps from '../components/CheckoutSteps';
+import Meta from '../components/Meta';
 import { savePaymentMethod } from '../slices/cartSlice';
 
 const PaymentScreen = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const cart = useSelector((state) => state.cart);
-  const { shippingAddress } = cart;
-
-  useEffect(() => {
-    if (!shippingAddress.address) {
-      navigate('/shipping');
-    }
-  }, [navigate, shippingAddress]);
-
   const [paymentMethod, setPaymentMethod] = useState(
-    cart.paymentMethod || 'CashOnDelivery'
+    cart.paymentMethod || 'PayPal'
   );
 
-  const dispatch = useDispatch();
+  useEffect(() => {
+    if (!cart.shippingAddress.address) navigate('/shipping');
+  }, [navigate, cart.shippingAddress]);
 
   const submitHandler = (e) => {
     e.preventDefault();
@@ -30,42 +26,43 @@ const PaymentScreen = () => {
   };
 
   return (
-    <FormContainer>
+    <>
+      <Meta title='Payment' />
       <CheckoutSteps step1 step2 step3 />
-      <h1>Payment Method</h1>
-      <Form onSubmit={submitHandler}>
-        <Form.Group>
-          <Form.Label as='legend'>Select Method</Form.Label>
-          <Col>
+      <FormContainer>
+        <h1 className='h3 mb-4'>Payment method</h1>
+        <Form onSubmit={submitHandler}>
+          <fieldset>
+            <legend className='visually-hidden'>Select a payment method</legend>
             <Form.Check
-              className='my-2'
+              className='mb-3'
               type='radio'
-              label='PayPal or Credit Card'
               id='PayPal'
               name='paymentMethod'
               value='PayPal'
+              label='PayPal or card (sandbox)'
               checked={paymentMethod === 'PayPal'}
               onChange={(e) => setPaymentMethod(e.target.value)}
-            ></Form.Check>
-
+            />
             <Form.Check
-              className='my-2'
+              className='mb-4'
               type='radio'
-              label='Cash on Delivery (Recommended for easy setup)'
               id='CashOnDelivery'
               name='paymentMethod'
               value='CashOnDelivery'
+              label='Cash on delivery'
               checked={paymentMethod === 'CashOnDelivery'}
               onChange={(e) => setPaymentMethod(e.target.value)}
-            ></Form.Check>
-          </Col>
-        </Form.Group>
-
-        <Button type='submit' variant='primary'>
-          Continue
-        </Button>
-      </Form>
-    </FormContainer>
+            />
+          </fieldset>
+          <div className='d-grid'>
+            <Button type='submit' size='lg'>
+              Review order
+            </Button>
+          </div>
+        </Form>
+      </FormContainer>
+    </>
   );
 };
 

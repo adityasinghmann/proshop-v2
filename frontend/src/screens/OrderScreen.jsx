@@ -1,272 +1,319 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Row, Col, ListGroup, Image, Card, Button } from 'react-bootstrap';
+import { Row, Col, ListGroup, Button } from 'react-bootstrap';
 import { PayPalButtons, usePayPalScriptReducer } from '@paypal/react-paypal-js';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import Message from '../components/Message';
 import Loader from '../components/Loader';
+import Meta from '../components/Meta';
+import OrderStatusBadge, { statusLabel } from '../components/OrderStatusBadge';
+import ReservationTimer from '../components/ReservationTimer';
 import {
-  useDeliverOrderMutation,
+  useCancelOrderMutation,
+  useCreatePayPalOrderMutation,
   useGetOrderDetailsQuery,
+  useGetOrderEventsQuery,
   useGetPaypalClientIdQuery,
   usePayOrderMutation,
+  useUpdateOrderStatusMutation,
 } from '../slices/ordersApiSlice';
+import {
+  errorMessage,
+  formatDate,
+  formatPrice,
+  shortId,
+} from '../utils/format';
+
+const ADMIN_ACTIONS = {
+  shipped: ['Mark shipped', 'primary'],
+  delivered: ['Mark delivered', 'success'],
+  cancelled: ['Cancel order', 'outline-danger'],
+  refunded: ['Refund', 'outline-danger'],
+};
+
+const dateTime = { dateStyle: 'medium', timeStyle: 'short' };
 
 const OrderScreen = () => {
   const { id: orderId } = useParams();
-
+  const { userInfo } = useSelector((state) => state.auth);
   const {
     data: order,
     refetch,
     isLoading,
     error,
   } = useGetOrderDetailsQuery(orderId);
+  const { data: events } = useGetOrderEventsQuery(orderId);
+  const [payOrder, { isLoading: paying }] = usePayOrderMutation();
+  const [createPayPalOrder] = useCreatePayPalOrderMutation();
+  const [cancelOrder, { isLoading: cancelling }] = useCancelOrderMutation();
+  const [updateStatus, { isLoading: updating }] =
+    useUpdateOrderStatusMutation();
+  const [{ isPending, isRejected }, paypalDispatch] = usePayPalScriptReducer();
 
-  const [payOrder, { isLoading: loadingPay }] = usePayOrderMutation();
+  const isOwner =
+    order && userInfo && String(order.user?._id) === String(userInfo._id);
+  const canPay =
+    isOwner && order?.status === 'pending' && order.paymentMethod === 'PayPal';
 
-  const [deliverOrder, { isLoading: loadingDeliver }] =
-    useDeliverOrderMutation();
-
-  const { userInfo } = useSelector((state) => state.auth);
-
-  const [{ isPending }, paypalDispatch] = usePayPalScriptReducer();
-
-  const {
-    data: paypal,
-    isLoading: loadingPayPal,
-    error: errorPayPal,
-  } = useGetPaypalClientIdQuery(undefined, {
-    skip: !order || order.paymentMethod !== 'PayPal' || order.isPaid,
-  });
+  const { data: paypal, error: paypalConfigError } = useGetPaypalClientIdQuery(
+    undefined,
+    { skip: !canPay }
+  );
 
   useEffect(() => {
-    if (!errorPayPal && !loadingPayPal && paypal?.clientId) {
-      const loadPaypalScript = async () => {
-        paypalDispatch({
-          type: 'resetOptions',
-          value: {
-            'client-id': paypal.clientId,
-            currency: 'USD',
-          },
-        });
-        paypalDispatch({ type: 'setLoadingStatus', value: 'pending' });
-      };
-      if (order && !order.isPaid && order.paymentMethod === 'PayPal') {
-        if (!window.paypal) {
-          loadPaypalScript();
-        }
-      }
-    }
-  }, [errorPayPal, loadingPayPal, order, paypal, paypalDispatch]);
-
-  function onApprove(data, actions) {
-    return actions.order.capture().then(async function (details) {
-      try {
-        await payOrder({ orderId, details });
-        refetch();
-        toast.success('Order is paid');
-      } catch (err) {
-        toast.error(err?.data?.message || err.error);
-      }
-    });
-  }
-
-  // TESTING ONLY! REMOVE BEFORE PRODUCTION
-  // async function onApproveTest() {
-  //   await payOrder({ orderId, details: { payer: {} } });
-  //   refetch();
-
-  //   toast.success('Order is paid');
-  // }
-
-  function onError(err) {
-    toast.error(err.message);
-  }
-
-  function createOrder(data, actions) {
-    return actions.order
-      .create({
-        purchase_units: [
-          {
-            amount: { value: order.totalPrice },
-          },
-        ],
-      })
-      .then((orderID) => {
-        return orderID;
+    if (canPay && paypal?.clientId) {
+      paypalDispatch({
+        type: 'resetOptions',
+        value: {
+          clientId: paypal.clientId,
+          currency: paypal.currency || 'USD',
+        },
       });
-  }
+      paypalDispatch({ type: 'setLoadingStatus', value: 'pending' });
+    }
+  }, [canPay, paypal, paypalDispatch]);
 
-  const deliverHandler = async () => {
-    await deliverOrder(orderId);
-    refetch();
+  const onExpire = useCallback(() => refetch(), [refetch]);
+
+  // The server creates the PayPal order (amount from the DB) and captures it.
+  const createOrder = async () =>
+    (await createPayPalOrder(orderId).unwrap()).id;
+
+  const onApprove = async (data) => {
+    try {
+      await payOrder({ orderId, paypalOrderId: data.orderID }).unwrap();
+      toast.success('Payment received, thank you!');
+    } catch (err) {
+      toast.error(errorMessage(err, 'Payment failed'));
+      refetch();
+    }
   };
 
-  return isLoading ? (
-    <Loader />
-  ) : error ? (
-    <Message variant='danger'>{error.data.message}</Message>
-  ) : (
+  const changeStatus = async (status) => {
+    const reason =
+      status === 'cancelled' || status === 'refunded'
+        ? window.prompt(
+            `Reason for ${status === 'cancelled' ? 'cancelling' : 'refunding'}?`
+          )
+        : undefined;
+    if (reason === null) return;
+    try {
+      await updateStatus({
+        orderId,
+        status,
+        reason: reason || undefined,
+      }).unwrap();
+      toast.success(`Order ${status}`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
+  const cancelHandler = async () => {
+    if (!window.confirm('Cancel this order? Reserved items go back on sale.'))
+      return;
+    try {
+      await cancelOrder(orderId).unwrap();
+      toast.info('Order cancelled');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
+  if (isLoading) return <Loader />;
+  if (error) return <Message variant='danger'>{errorMessage(error)}</Message>;
+
+  const a = order.shippingAddress;
+  const adminActions = userInfo?.isAdmin
+    ? (order.nextStatuses ?? []).filter((s) => ADMIN_ACTIONS[s])
+    : [];
+
+  return (
     <>
-      <h1>Order {order._id}</h1>
-      <Row>
-        <Col md={8}>
-          <ListGroup variant='flush'>
-            <ListGroup.Item>
-              <h2>Shipping</h2>
-              <p>
-                <strong>Name: </strong> {order.user.name}
-              </p>
-              <p>
-                <strong>Email: </strong>{' '}
-                <a href={`mailto:${order.user.email}`}>{order.user.email}</a>
-              </p>
-              <p>
-                <strong>Address:</strong>
-                {order.shippingAddress.address}, {order.shippingAddress.city}{' '}
-                {order.shippingAddress.postalCode},{' '}
-                {order.shippingAddress.country}
-              </p>
-              {order.isDelivered ? (
-                <Message variant='success'>
-                  Delivered on {order.deliveredAt}
-                </Message>
-              ) : (
-                <Message variant='danger'>Not Delivered</Message>
-              )}
-            </ListGroup.Item>
+      <Meta title={`Order ${shortId(order._id)}`} />
+      <div className='d-flex flex-wrap align-items-center gap-3 mb-4'>
+        <h1 className='h3 mb-0'>
+          Order <span className='font-mono'>{shortId(order._id)}</span>
+        </h1>
+        <OrderStatusBadge
+          status={order.status}
+          paymentMethod={order.paymentMethod}
+        />
+        <span className='text-body-secondary small'>
+          placed {formatDate(order.createdAt, dateTime)}
+        </span>
+      </div>
 
-            <ListGroup.Item>
-              <h2>Payment Method</h2>
-              <p>
-                <strong>Method: </strong>
-                {order.paymentMethod}
-              </p>
-              {order.isPaid ? (
-                <Message variant='success'>Paid on {order.paidAt}</Message>
-              ) : (
-                <Message variant='danger'>Not Paid</Message>
-              )}
-            </ListGroup.Item>
+      <Row className='gy-4'>
+        <Col lg={8}>
+          <div className='panel mb-3'>
+            <h2 className='h5'>Shipping</h2>
+            <p className='mb-1'>
+              {order.user?.name} ·{' '}
+              <a href={`mailto:${order.user?.email}`}>{order.user?.email}</a>
+            </p>
+            <p className='mb-0'>
+              {a.address}, {a.city} {a.postalCode}, {a.country}
+            </p>
+          </div>
 
-            <ListGroup.Item>
-              <h2>Order Items</h2>
-              {order.orderItems.length === 0 ? (
-                <Message>Order is empty</Message>
-              ) : (
-                <ListGroup variant='flush'>
-                  {order.orderItems.map((item, index) => (
-                    <ListGroup.Item key={index}>
-                      <Row>
-                        <Col md={1}>
-                          <Image
-                            src={item.image}
-                            alt={item.name}
-                            fluid
-                            rounded
-                          />
-                        </Col>
-                        <Col>
-                          <Link to={`/product/${item.product}`}>
-                            {item.name}
-                          </Link>
-                        </Col>
-                        <Col md={4}>
-                          {item.qty} x ${item.price} = ${item.qty * item.price}
-                        </Col>
-                      </Row>
-                    </ListGroup.Item>
-                  ))}
-                </ListGroup>
-              )}
-            </ListGroup.Item>
-          </ListGroup>
-        </Col>
-        <Col md={4}>
-          <Card>
+          <div className='panel mb-3'>
+            <h2 className='h5'>Items</h2>
             <ListGroup variant='flush'>
-              <ListGroup.Item>
-                <h2>Order Summary</h2>
-              </ListGroup.Item>
-              <ListGroup.Item>
-                <Row>
-                  <Col>Items</Col>
-                  <Col>${order.itemsPrice}</Col>
-                </Row>
-              </ListGroup.Item>
-              <ListGroup.Item>
-                <Row>
-                  <Col>Shipping</Col>
-                  <Col>${order.shippingPrice}</Col>
-                </Row>
-              </ListGroup.Item>
-              <ListGroup.Item>
-                <Row>
-                  <Col>Tax</Col>
-                  <Col>${order.taxPrice}</Col>
-                </Row>
-              </ListGroup.Item>
-              <ListGroup.Item>
-                <Row>
-                  <Col>Total</Col>
-                  <Col>${order.totalPrice}</Col>
-                </Row>
-              </ListGroup.Item>
-              {!order.isPaid && order.paymentMethod === 'PayPal' && (
-                <ListGroup.Item>
-                  {loadingPay && <Loader />}
-
-                  {isPending ? (
-                    <Loader />
-                  ) : (
-                    <div>
-                      {/* THIS BUTTON IS FOR TESTING! REMOVE BEFORE PRODUCTION! */}
-                      {/* <Button
-                        style={{ marginBottom: '10px' }}
-                        onClick={onApproveTest}
-                      >
-                        Test Pay Order
-                      </Button> */}
-
-                      <div>
-                        <PayPalButtons
-                          createOrder={createOrder}
-                          onApprove={onApprove}
-                          onError={onError}
-                        ></PayPalButtons>
-                      </div>
-                    </div>
-                  )}
+              {order.orderItems.map((item) => (
+                <ListGroup.Item
+                  key={item.product}
+                  className='px-0 d-flex align-items-center gap-3'
+                >
+                  <img src={item.image} alt='' className='thumb' />
+                  <Link to={`/product/${item.product}`} className='flex-grow-1'>
+                    {item.name}
+                  </Link>
+                  <span className='font-mono small text-nowrap'>
+                    {item.qty} × {formatPrice(item.price)} ={' '}
+                    {formatPrice(item.qty * item.price)}
+                  </span>
                 </ListGroup.Item>
-              )}
-
-              {!order.isPaid && order.paymentMethod === 'CashOnDelivery' && (
-                <ListGroup.Item>
-                  <Message variant='info'>
-                    Cash on Delivery selected. Payment will be collected at delivery.
-                  </Message>
-                </ListGroup.Item>
-              )}
-
-              {loadingDeliver && <Loader />}
-
-              {userInfo &&
-                userInfo.isAdmin &&
-                order.isPaid &&
-                !order.isDelivered && (
-                  <ListGroup.Item>
-                    <Button
-                      type='button'
-                      className='btn btn-block'
-                      onClick={deliverHandler}
-                    >
-                      Mark As Delivered
-                    </Button>
-                  </ListGroup.Item>
-                )}
+              ))}
             </ListGroup>
-          </Card>
+          </div>
+
+          <div className='panel'>
+            <h2 className='h5 mb-3'>Timeline</h2>
+            {!events ? (
+              <Loader size='sm' />
+            ) : (
+              <ol className='timeline'>
+                {events.map((ev) => (
+                  <li key={ev._id}>
+                    <div className='fw-semibold'>
+                      {statusLabel(ev.to, order.paymentMethod)}
+                    </div>
+                    <div className='small text-body-secondary'>
+                      {formatDate(ev.createdAt, dateTime)} · by{' '}
+                      {ev.actor?.label ?? ev.actor?.type}
+                      {ev.reason && <> · {ev.reason}</>}
+                      {ev.requestId && userInfo?.isAdmin && (
+                        <span className='font-mono'>
+                          {' '}
+                          · req {ev.requestId.slice(0, 8)}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </Col>
+
+        <Col lg={4}>
+          <div className='panel'>
+            <h2 className='h5'>Summary</h2>
+            <div className='summary-row'>
+              <span>Items</span>
+              <span className='font-mono'>{formatPrice(order.itemsPrice)}</span>
+            </div>
+            <div className='summary-row'>
+              <span>Shipping</span>
+              <span className='font-mono'>
+                {formatPrice(order.shippingPrice)}
+              </span>
+            </div>
+            <div className='summary-row'>
+              <span>Tax</span>
+              <span className='font-mono'>{formatPrice(order.taxPrice)}</span>
+            </div>
+            <div className='summary-row total'>
+              <span>Total</span>
+              <span className='font-mono'>{formatPrice(order.totalPrice)}</span>
+            </div>
+            <p className='small text-body-secondary mt-2 mb-0'>
+              {order.paymentMethod === 'PayPal' ? 'PayPal' : 'Cash on delivery'}
+              {order.paidAt && (
+                <> · paid {formatDate(order.paidAt, dateTime)}</>
+              )}
+            </p>
+
+            {canPay && (
+              <div className='mt-3'>
+                {order.reservationExpiresAt && (
+                  <Message variant='warning' className='small py-2'>
+                    <ReservationTimer
+                      expiresAt={order.reservationExpiresAt}
+                      onExpire={onExpire}
+                    />
+                  </Message>
+                )}
+                {paypalConfigError || (paypal && !paypal.clientId) ? (
+                  <Message variant='danger'>
+                    PayPal isn&apos;t configured on this server.
+                  </Message>
+                ) : isRejected ? (
+                  <Message variant='danger'>
+                    Couldn&apos;t load PayPal. Check your connection or ad
+                    blocker.
+                  </Message>
+                ) : isPending || !paypal ? (
+                  <Loader size='sm' label='Loading PayPal…' />
+                ) : (
+                  <PayPalButtons
+                    style={{ color: 'white', shape: 'rect', label: 'pay' }}
+                    disabled={paying}
+                    createOrder={createOrder}
+                    onApprove={onApprove}
+                    onError={(err) =>
+                      toast.error(err?.message || 'PayPal error')
+                    }
+                  />
+                )}
+                {paying && <Loader size='sm' label='Confirming payment…' />}
+              </div>
+            )}
+
+            {order.status === 'pending' &&
+              order.paymentMethod === 'CashOnDelivery' && (
+                <Message className='mt-3 mb-0 small'>
+                  Pay in cash when your order arrives.
+                </Message>
+              )}
+            {order.status === 'cancelled' && order.cancelReason && (
+              <Message variant='secondary' className='mt-3 mb-0 small'>
+                {order.cancelReason}
+              </Message>
+            )}
+
+            {isOwner && order.status === 'pending' && (
+              <div className='d-grid mt-3'>
+                <Button
+                  variant='outline-danger'
+                  onClick={cancelHandler}
+                  disabled={cancelling}
+                >
+                  Cancel order
+                </Button>
+              </div>
+            )}
+
+            {adminActions.length > 0 && (
+              <div className='mt-4 pt-3 border-top'>
+                <p className='eyebrow mb-2'>Admin</p>
+                <div className='d-grid gap-2'>
+                  {adminActions.map((s) => (
+                    <Button
+                      key={s}
+                      variant={ADMIN_ACTIONS[s][1]}
+                      disabled={updating}
+                      onClick={() => changeStatus(s)}
+                    >
+                      {ADMIN_ACTIONS[s][0]}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </Col>
       </Row>
     </>

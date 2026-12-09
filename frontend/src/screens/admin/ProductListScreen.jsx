@@ -1,113 +1,116 @@
-import { Table, Button, Row, Col } from 'react-bootstrap';
+import { Table, Button } from 'react-bootstrap';
 import { FaEdit, FaPlus, FaTrash } from 'react-icons/fa';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import Message from '../../components/Message';
 import Loader from '../../components/Loader';
 import Paginate from '../../components/Paginate';
+import Meta from '../../components/Meta';
 import {
   useGetProductsQuery,
   useDeleteProductMutation,
   useCreateProductMutation,
 } from '../../slices/productsApiSlice';
-import { toast } from 'react-toastify';
+import { errorMessage, formatPrice, shortId } from '../../utils/format';
 
 const ProductListScreen = () => {
   const { pageNumber } = useParams();
-
+  const navigate = useNavigate();
   const { data, isLoading, error, refetch } = useGetProductsQuery({
     pageNumber,
   });
+  const [deleteProduct, { isLoading: deleting }] = useDeleteProductMutation();
+  const [createProduct, { isLoading: creating }] = useCreateProductMutation();
 
-  const [deleteProduct, { isLoading: loadingDelete }] =
-    useDeleteProductMutation();
-
-  const deleteHandler = async (id) => {
-    if (window.confirm('Are you sure')) {
-      try {
-        await deleteProduct(id);
-        refetch();
-      } catch (err) {
-        toast.error(err?.data?.message || err.error);
-      }
+  const deleteHandler = async (product) => {
+    if (!window.confirm(`Delete "${product.name}"? This cannot be undone.`))
+      return;
+    try {
+      await deleteProduct(product._id).unwrap();
+      toast.success('Product deleted');
+      refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
-  const [createProduct, { isLoading: loadingCreate }] =
-    useCreateProductMutation();
-
-  const createProductHandler = async () => {
-    if (window.confirm('Are you sure you want to create a new product?')) {
-      try {
-        await createProduct();
-        refetch();
-      } catch (err) {
-        toast.error(err?.data?.message || err.error);
-      }
+  const createHandler = async () => {
+    try {
+      const created = await createProduct().unwrap();
+      navigate(`/admin/product/${created._id}/edit`);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
   return (
     <>
-      <Row className='align-items-center'>
-        <Col>
-          <h1>Products</h1>
-        </Col>
-        <Col className='text-end'>
-          <Button className='my-3' onClick={createProductHandler}>
-            <FaPlus /> Create Product
-          </Button>
-        </Col>
-      </Row>
-
-      {loadingCreate && <Loader />}
-      {loadingDelete && <Loader />}
+      <Meta title='Products · Admin' />
+      <div className='d-flex justify-content-between align-items-center mb-3'>
+        <h1 className='h3 mb-0'>Products</h1>
+        <Button onClick={createHandler} disabled={creating}>
+          <FaPlus aria-hidden='true' /> New product
+        </Button>
+      </div>
+      {(deleting || creating) && <Loader size='sm' />}
       {isLoading ? (
         <Loader />
       ) : error ? (
-        <Message variant='danger'>{error.data.message}</Message>
+        <Message variant='danger'>{errorMessage(error)}</Message>
       ) : (
         <>
-          <Table striped bordered hover responsive className='table-sm'>
+          <Table hover responsive className='table-sm'>
             <thead>
               <tr>
                 <th>ID</th>
-                <th>NAME</th>
-                <th>PRICE</th>
-                <th>CATEGORY</th>
-                <th>BRAND</th>
-                <th></th>
+                <th>Name</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Category</th>
+                <th>Brand</th>
+                <th>
+                  <span className='visually-hidden'>Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {data.products.map((product) => (
                 <tr key={product._id}>
-                  <td>{product._id}</td>
+                  <td className='mono'>{shortId(product._id)}</td>
                   <td>{product.name}</td>
-                  <td>${product.price}</td>
+                  <td className='mono'>{formatPrice(product.price)}</td>
+                  <td
+                    className={`mono ${product.countInStock === 0 ? 'text-danger' : ''}`}
+                  >
+                    {product.countInStock}
+                  </td>
                   <td>{product.category}</td>
                   <td>{product.brand}</td>
-                  <td>
+                  <td className='text-nowrap'>
                     <Button
                       as={Link}
                       to={`/admin/product/${product._id}/edit`}
-                      variant='light'
-                      className='btn-sm mx-2'
+                      variant='outline-light'
+                      size='sm'
+                      className='me-2'
+                      aria-label={`Edit ${product.name}`}
                     >
-                      <FaEdit />
+                      <FaEdit aria-hidden='true' />
                     </Button>
                     <Button
-                      variant='danger'
-                      className='btn-sm'
-                      onClick={() => deleteHandler(product._id)}
+                      variant='outline-danger'
+                      size='sm'
+                      onClick={() => deleteHandler(product)}
+                      aria-label={`Delete ${product.name}`}
                     >
-                      <FaTrash style={{ color: 'white' }} />
+                      <FaTrash aria-hidden='true' />
                     </Button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </Table>
-          <Paginate pages={data.pages} page={data.page} isAdmin={true} />
+          <Paginate pages={data.pages} page={data.page} isAdmin />
         </>
       )}
     </>

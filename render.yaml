@@ -1,0 +1,35 @@
+# Render Blueprint: one web service serves the API and the built React app,
+# so the auth cookie stays first-party (SameSite=Strict, no CORS needed).
+services:
+  - type: web
+    name: kartel
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm ci --prefix frontend --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/ready
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      - key: MONGO_URI
+        sync: false # MongoDB Atlas connection string
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SAMESITE
+        value: strict
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_APP_SECRET
+        sync: false
+      - key: PAYPAL_API_URL
+        value: https://api-m.sandbox.paypal.com
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false # cloudinary://<key>:<secret>@<cloud_name>
+      - key: LOG_LEVEL
+        value: info

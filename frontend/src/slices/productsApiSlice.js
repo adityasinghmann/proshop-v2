@@ -15,6 +15,7 @@ export const productsApiSlice = apiSlice.injectEndpoints({
       query: (productId) => ({
         url: `${PRODUCTS_URL}/${productId}`,
       }),
+      providesTags: (_r, _e, id) => [{ type: 'Product', id }],
       keepUnusedDataFor: 5,
     }),
     createProduct: builder.mutation({
@@ -22,7 +23,7 @@ export const productsApiSlice = apiSlice.injectEndpoints({
         url: `${PRODUCTS_URL}`,
         method: 'POST',
       }),
-      invalidatesTags: ['Product'],
+      invalidatesTags: ['Products'],
     }),
     updateProduct: builder.mutation({
       query: (data) => ({
@@ -30,7 +31,10 @@ export const productsApiSlice = apiSlice.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: ['Products'],
+      invalidatesTags: (_r, _e, { productId }) => [
+        'Products',
+        { type: 'Product', id: productId },
+      ],
     }),
     uploadProductImage: builder.mutation({
       query: (data) => ({
@@ -44,7 +48,7 @@ export const productsApiSlice = apiSlice.injectEndpoints({
         url: `${PRODUCTS_URL}/${productId}`,
         method: 'DELETE',
       }),
-      providesTags: ['Product'],
+      invalidatesTags: ['Products'],
     }),
     createReview: builder.mutation({
       query: (data) => ({
@@ -52,10 +56,14 @@ export const productsApiSlice = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: ['Product'],
+      invalidatesTags: (_r, _e, { productId }) => [
+        'Products',
+        { type: 'Product', id: productId },
+      ],
     }),
     getTopProducts: builder.query({
       query: () => `${PRODUCTS_URL}/top`,
+      providesTags: ['Products'],
       keepUnusedDataFor: 5,
     }),
   }),

@@ -1,0 +1,12 @@
+**/node_modules
+frontend/dist
+coverage
+uploads/*
+!uploads/.gitkeep
+.git
+.github
+.env
+.env.*
+!.env.example
+docs
+*.log

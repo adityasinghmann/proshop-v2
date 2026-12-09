@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 245 56" width="245" height="56" role="img" aria-label="Kartel">
+  <g transform="translate(0 0) scale(0.875)">
+
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#7C5CFF"/>
+  <rect x="9" y="7" width="46" height="44" rx="10" fill="#fff" fill-opacity="0.14"/>
+  <path d="M24 17V41 M40 17L25 31 M30 26L41 41" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+  <path d="M80 4V48 M100 18L80 35 M87 29L101 48 M138 20V48 M138 33A13 13 0 1 0 138 34 M149 18V48 M149 31C149 22 156 18 166 19 M183 6V39Q183 48 193 47 M177 20H192 M205 33H230A13 13 0 1 0 226 42 M241 4V48" stroke="#ECECF3" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

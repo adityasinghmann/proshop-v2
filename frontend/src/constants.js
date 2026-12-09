@@ -1,6 +1,6 @@
-// export const BASE_URL =
-//   process.env.NODE_ENV === 'develeopment' ? 'http://localhost:5000' : '';
-export const BASE_URL = ''; // If using proxy
+// Same-origin by default (Vite dev proxy / Express serves the build).
+// Set VITE_API_URL for a split deploy (e.g. https://api.example.com).
+export const BASE_URL = import.meta.env.VITE_API_URL ?? '';
 export const PRODUCTS_URL = '/api/products';
 export const USERS_URL = '/api/users';
 export const ORDERS_URL = '/api/orders';
