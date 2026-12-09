@@ -1,0 +1,61 @@
+// Kartel theme: Bootstrap 5.3 compiled from source with our tokens.
+// Dark-first (data-bs-theme="dark" on <html>), violet accent, Inter + JetBrains Mono.
+
+$kartel-bg: #0b0b10;
+$kartel-surface: #14141c;
+$kartel-surface-2: #1c1c27;
+$kartel-border: #2a2a38;
+$kartel-text: #ececf3;
+$kartel-muted: #9a9ab0;
+
+$primary: #7c5cff;
+$secondary: #2a2a38;
+$success: #2ee6a8;
+$info: #6cb8ff;
+$warning: #ffb547;
+$danger: #ff5c7a;
+$light: #ececf3;
+$dark: #0b0b10;
+
+$min-contrast-ratio: 3;
+
+$font-family-sans-serif:
+  'Inter Variable',
+  'Inter',
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  Roboto,
+  sans-serif;
+$font-family-monospace:
+  'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+$headings-font-weight: 700;
+
+$border-radius: 0.625rem;
+$border-radius-sm: 0.4rem;
+$border-radius-lg: 0.9rem;
+$border-radius-xl: 1.25rem;
+
+$btn-font-weight: 600;
+$btn-padding-x: 1.1rem;
+$input-btn-focus-width: 0.2rem;
+
+$body-bg-dark: $kartel-bg;
+$body-color-dark: $kartel-text;
+$body-secondary-bg-dark: $kartel-surface;
+$body-tertiary-bg-dark: $kartel-surface-2;
+$body-secondary-color-dark: $kartel-muted;
+$border-color-dark: $kartel-border;
+$link-color-dark: #a48bff;
+$link-hover-color-dark: #c4b5ff;
+$headings-color-dark: #ffffff;
+
+$card-bg: var(--bs-secondary-bg);
+$card-cap-bg: transparent;
+$list-group-bg: transparent;
+$modal-content-bg: $kartel-surface;
+$dropdown-dark-bg: $kartel-surface-2;
+$table-bg: transparent;
+$pagination-bg: transparent;
+
+@import 'bootstrap/scss/bootstrap';

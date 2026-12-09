@@ -14,12 +14,15 @@
     "client": "npm run dev --prefix frontend",
     "dev": "concurrently -n api,web -c magenta,cyan \"npm run server\" \"npm run client\"",
     "build": "npm run build --prefix frontend",
-    "test": "vitest run",
+    "test": "vitest run && npm test --prefix frontend",
     "test:watch": "vitest",
-    "lint": "eslint backend",
-    "format": "prettier --write \"backend/**/*.js\"",
+    "lint": "eslint backend scripts && npm run lint --prefix frontend",
+    "format": "prettier --write \"backend/**/*.js\" \"frontend/src/**/*.{js,jsx,scss}\" \"scripts/**/*.mjs\"",
     "seed": "node backend/seeder.js",
-    "seed:destroy": "node backend/seeder.js -d"
+    "seed:destroy": "node backend/seeder.js -d",
+    "setup": "npm install && npm install --prefix frontend",
+    "test:api": "vitest run",
+    "assets": "node scripts/generate-assets.mjs"
   },
   "author": "Aditya (https://github.com/adityasinghmann)",
   "license": "MIT",
@@ -51,6 +54,7 @@
     "nodemon": "^3.1.14",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.10.2",
+    "sharp": "^0.34.5",
     "supertest": "^7.3.2",
     "vitest": "^3.2.7"
   }

@@ -1,8 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import './assets/styles/bootstrap.custom.css';
-import './assets/styles/index.css';
-// import 'bootstrap/dist/css/bootstrap.min.css';
+import '@fontsource-variable/inter';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/700.css';
+import './assets/styles/theme.scss';
+import './assets/styles/app.scss';
 import App from './App';
 import {
   createBrowserRouter,
@@ -85,4 +87,3 @@ root.render(
     </HelmetProvider>
   </React.StrictMode>
 );
-

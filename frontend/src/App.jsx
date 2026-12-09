@@ -2,31 +2,24 @@ import { useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { Container } from 'react-bootstrap';
 import { Outlet } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import { logout } from './slices/authSlice';
-
-import { ToastContainer } from 'react-toastify';
 
 const App = () => {
   const dispatch = useDispatch();
 
   useEffect(() => {
-    const expirationTime = localStorage.getItem('expirationTime');
-    if (expirationTime) {
-      const currentTime = new Date().getTime();
-
-      if (currentTime > expirationTime) {
-        dispatch(logout());
-      }
-    }
+    const expirationTime = Number(localStorage.getItem('expirationTime'));
+    if (expirationTime && Date.now() > expirationTime) dispatch(logout());
   }, [dispatch]);
 
   return (
     <>
-      <ToastContainer />
+      <ToastContainer theme='dark' position='bottom-right' />
       <Header />
-      <main className='py-3'>
+      <main id='main' className='py-4' tabIndex={-1}>
         <Container>
           <Outlet />
         </Container>

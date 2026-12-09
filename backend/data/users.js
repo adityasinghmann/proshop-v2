@@ -1,8 +1,8 @@
 // Passwords are assigned by the seeder (from env or generated).
 const users = [
-  { name: 'Admin User', email: 'admin@example.com', isAdmin: true },
-  { name: 'John Doe', email: 'john@example.com' },
-  { name: 'Jane Doe', email: 'jane@example.com' },
+  { name: 'Kartel Admin', email: 'admin@kartel.dev', isAdmin: true },
+  { name: 'Riya Sharma', email: 'riya@kartel.dev' },
+  { name: 'Leo Martins', email: 'leo@kartel.dev' },
 ];
 
 export default users;

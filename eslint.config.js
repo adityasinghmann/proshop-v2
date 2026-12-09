@@ -23,6 +23,15 @@ export default [
     },
   },
   {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+    rules: { 'no-console': 'off' },
+  },
+  {
     files: ['backend/**/*.test.js', 'backend/tests/**/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.vitest } },
   },

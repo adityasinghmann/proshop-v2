@@ -25,14 +25,7 @@ const cartSlice = createSlice({
     addToCart: (state, action) => {
       // NOTE: we don't need user, rating, numReviews or reviews
       // in the cart
-      const {
-        _id,
-        name,
-        image,
-        price,
-        countInStock,
-        qty,
-      } = action.payload;
+      const { _id, name, image, price, countInStock, qty } = action.payload;
       const item = { _id, name, image, price, countInStock, qty };
 
       const existItem = state.cartItems.find((x) => x._id === item._id);

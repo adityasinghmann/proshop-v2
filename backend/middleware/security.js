@@ -28,7 +28,7 @@ export const helmetMiddleware = helmet({
       'style-src': ["'self'", "'unsafe-inline'"],
       'font-src': ["'self'", 'data:'],
       'form-action': ["'self'", ...paypal],
-      'upgrade-insecure-requests': config.isProd ? [] : null,
+      'upgrade-insecure-requests': null,
     },
   },
   crossOriginEmbedderPolicy: false,

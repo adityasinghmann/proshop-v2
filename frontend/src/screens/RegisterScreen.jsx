@@ -1,111 +1,121 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Form, Button, Row, Col } from 'react-bootstrap';
+import { Form, Button } from 'react-bootstrap';
 import { useDispatch, useSelector } from 'react-redux';
-import Loader from '../components/Loader';
+import { toast } from 'react-toastify';
 import FormContainer from '../components/FormContainer';
-
+import Meta from '../components/Meta';
 import { useRegisterMutation } from '../slices/usersApiSlice';
 import { setCredentials } from '../slices/authSlice';
-import { toast } from 'react-toastify';
+import { errorMessage } from '../utils/format';
+import { passwordProblems, safeRedirect } from '../utils/redirect';
 
 const RegisterScreen = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-
   const dispatch = useDispatch();
   const navigate = useNavigate();
-
   const [register, { isLoading }] = useRegisterMutation();
-
   const { userInfo } = useSelector((state) => state.auth);
-
   const { search } = useLocation();
-  const sp = new URLSearchParams(search);
-  const redirect = sp.get('redirect') || '/';
+  const redirect = safeRedirect(new URLSearchParams(search).get('redirect'));
+  const problems = passwordProblems(password);
 
   useEffect(() => {
-    if (userInfo) {
-      navigate(redirect);
-    }
+    if (userInfo) navigate(redirect);
   }, [navigate, redirect, userInfo]);
 
   const submitHandler = async (e) => {
     e.preventDefault();
-
-    if (password !== confirmPassword) {
-      toast.error('Passwords do not match');
-    } else {
-      try {
-        const res = await register({ name, email, password }).unwrap();
-        dispatch(setCredentials({ ...res }));
-        navigate(redirect);
-      } catch (err) {
-        toast.error(err?.data?.message || err.error);
-      }
+    if (problems.length)
+      return toast.error(`Password needs ${problems.join(', ')}`);
+    if (password !== confirmPassword)
+      return toast.error('Passwords do not match');
+    try {
+      const res = await register({ name, email, password }).unwrap();
+      dispatch(setCredentials({ ...res }));
+      navigate(redirect);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
   return (
     <FormContainer>
-      <h1>Register</h1>
-      <Form onSubmit={submitHandler}>
-        <Form.Group className='my-2' controlId='name'>
+      <Meta title='Create account' />
+      <h1 className='h3 mb-4'>Create your account</h1>
+      <Form onSubmit={submitHandler} noValidate={false}>
+        <Form.Group className='mb-3' controlId='name'>
           <Form.Label>Name</Form.Label>
           <Form.Control
-            type='name'
-            placeholder='Enter name'
+            type='text'
+            autoComplete='name'
+            required
+            maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
-          ></Form.Control>
+          />
         </Form.Group>
-
-        <Form.Group className='my-2' controlId='email'>
-          <Form.Label>Email Address</Form.Label>
+        <Form.Group className='mb-3' controlId='email'>
+          <Form.Label>Email address</Form.Label>
           <Form.Control
             type='email'
-            placeholder='Enter email'
+            autoComplete='email'
+            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-          ></Form.Control>
+          />
         </Form.Group>
-
-        <Form.Group className='my-2' controlId='password'>
+        <Form.Group className='mb-3' controlId='password'>
           <Form.Label>Password</Form.Label>
           <Form.Control
             type='password'
-            placeholder='Enter password'
+            autoComplete='new-password'
+            required
+            minLength={8}
+            maxLength={72}
             value={password}
+            aria-describedby='password-help'
+            isInvalid={password.length > 0 && problems.length > 0}
             onChange={(e) => setPassword(e.target.value)}
-          ></Form.Control>
+          />
+          <Form.Text
+            id='password-help'
+            className={problems.length && password ? 'text-warning' : ''}
+          >
+            8–72 characters with at least one letter and one number.
+          </Form.Text>
         </Form.Group>
-        <Form.Group className='my-2' controlId='confirmPassword'>
-          <Form.Label>Confirm Password</Form.Label>
+        <Form.Group className='mb-3' controlId='confirmPassword'>
+          <Form.Label>Confirm password</Form.Label>
           <Form.Control
             type='password'
-            placeholder='Confirm password'
+            autoComplete='new-password'
+            required
             value={confirmPassword}
+            isInvalid={
+              confirmPassword.length > 0 && confirmPassword !== password
+            }
             onChange={(e) => setConfirmPassword(e.target.value)}
-          ></Form.Control>
+          />
+          <Form.Control.Feedback type='invalid'>
+            Passwords do not match.
+          </Form.Control.Feedback>
         </Form.Group>
-
-        <Button disabled={isLoading} type='submit' variant='primary'>
-          Register
-        </Button>
-
-        {isLoading && <Loader />}
+        <div className='d-grid'>
+          <Button disabled={isLoading} type='submit' size='lg'>
+            {isLoading ? 'Creating account…' : 'Create account'}
+          </Button>
+        </div>
       </Form>
-
-      <Row className='py-3'>
-        <Col>
-          Already have an account?{' '}
-          <Link to={redirect ? `/login?redirect=${redirect}` : '/login'}>
-            Login
-          </Link>
-        </Col>
-      </Row>
+      <p className='mt-3 mb-0 text-body-secondary'>
+        Already have an account?{' '}
+        <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>
+          Sign in
+        </Link>
+      </p>
     </FormContainer>
   );
 };

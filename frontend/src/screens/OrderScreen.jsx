@@ -210,7 +210,6 @@ const OrderScreen = () => {
                     <Loader />
                   ) : (
                     <div>
-
                       <div>
                         <PayPalButtons
                           createOrder={createOrder}
@@ -226,7 +225,8 @@ const OrderScreen = () => {
               {!order.isPaid && order.paymentMethod === 'CashOnDelivery' && (
                 <ListGroup.Item>
                   <Message variant='info'>
-                    Cash on Delivery selected. Payment will be collected at delivery.
+                    Cash on Delivery selected. Payment will be collected at
+                    delivery.
                   </Message>
                 </ListGroup.Item>
               )}

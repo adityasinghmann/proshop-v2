@@ -1,10 +1,14 @@
 import { createSlice } from '@reduxjs/toolkit';
 
-const initialState = {
-  userInfo: localStorage.getItem('userInfo')
-    ? JSON.parse(localStorage.getItem('userInfo'))
-    : null,
+const loadUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem('userInfo')) || null;
+  } catch {
+    return null;
+  }
 };
+
+const initialState = { userInfo: loadUser() };
 
 const authSlice = createSlice({
   name: 'auth',
@@ -13,6 +17,11 @@ const authSlice = createSlice({
     setCredentials: (state, action) => {
       state.userInfo = action.payload;
       localStorage.setItem('userInfo', JSON.stringify(action.payload));
+      // mirror the server cookie lifetime (7 days) so stale sessions log out
+      localStorage.setItem(
+        'expirationTime',
+        String(Date.now() + 7 * 24 * 3600 * 1000)
+      );
     },
     logout: (state) => {
       state.userInfo = null;

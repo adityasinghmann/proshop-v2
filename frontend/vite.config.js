@@ -29,7 +29,7 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       // Bootstrap 5.3 still uses @import and global Sass functions.
-      scss: { silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'mixed-decls', 'if-function'] },
+      scss: { silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function'] },
     },
   },
   test: {

@@ -4,7 +4,7 @@ import config from './config/env.js';
 import logger from './lib/logger.js';
 import { connectDB } from './config/db.js';
 import users from './data/users.js';
-import products from './data/products.js';
+import products, { seedReviews } from './data/products.js';
 import User from './models/userModel.js';
 import Product from './models/productModel.js';
 import './models/orderModel.js';
@@ -40,7 +40,19 @@ async function importData() {
     );
   }
   const admin = created.find((u) => u.isAdmin);
-  await Product.insertMany(products.map((p) => ({ ...p, user: admin._id })));
+  const customers = created.filter((u) => !u.isAdmin);
+  await Product.insertMany(
+    products.map((p) => {
+      const reviews = (seedReviews[p.name] ?? []).map(([rating, comment], i) => {
+        const author = customers[i % customers.length];
+        return { name: author.name, user: author._id, rating, comment };
+      });
+      const rating = reviews.length
+        ? Math.round((reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 100) / 100
+        : 0;
+      return { ...p, user: admin._id, reviews, numReviews: reviews.length, rating };
+    })
+  );
   logger.info(
     {
       admin: admin.email,

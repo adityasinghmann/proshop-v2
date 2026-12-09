@@ -4,82 +4,64 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import FormContainer from '../components/FormContainer';
 import CheckoutSteps from '../components/CheckoutSteps';
+import Meta from '../components/Meta';
 import { saveShippingAddress } from '../slices/cartSlice';
 
+const FIELDS = [
+  ['address', 'Address', 'street-address', 200],
+  ['city', 'City', 'address-level2', 100],
+  ['postalCode', 'Postal code', 'postal-code', 20],
+  ['country', 'Country', 'country-name', 60],
+];
+
 const ShippingScreen = () => {
-  const cart = useSelector((state) => state.cart);
-  const { shippingAddress } = cart;
-
-  const [address, setAddress] = useState(shippingAddress.address || '');
-  const [city, setCity] = useState(shippingAddress.city || '');
-  const [postalCode, setPostalCode] = useState(
-    shippingAddress.postalCode || ''
-  );
-  const [country, setCountry] = useState(shippingAddress.country || '');
-
+  const { shippingAddress } = useSelector((state) => state.cart);
+  const [form, setForm] = useState({
+    address: shippingAddress.address || '',
+    city: shippingAddress.city || '',
+    postalCode: shippingAddress.postalCode || '',
+    country: shippingAddress.country || '',
+  });
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
   const submitHandler = (e) => {
     e.preventDefault();
-    dispatch(saveShippingAddress({ address, city, postalCode, country }));
+    const trimmed = Object.fromEntries(
+      Object.entries(form).map(([k, v]) => [k, v.trim()])
+    );
+    dispatch(saveShippingAddress(trimmed));
     navigate('/payment');
   };
 
   return (
-    <FormContainer>
+    <>
+      <Meta title='Shipping' />
       <CheckoutSteps step1 step2 />
-      <h1>Shipping</h1>
-      <Form onSubmit={submitHandler}>
-        <Form.Group className='my-2' controlId='address'>
-          <Form.Label>Address</Form.Label>
-          <Form.Control
-            type='text'
-            placeholder='Enter address'
-            value={address}
-            required
-            onChange={(e) => setAddress(e.target.value)}
-          ></Form.Control>
-        </Form.Group>
-
-        <Form.Group className='my-2' controlId='city'>
-          <Form.Label>City</Form.Label>
-          <Form.Control
-            type='text'
-            placeholder='Enter city'
-            value={city}
-            required
-            onChange={(e) => setCity(e.target.value)}
-          ></Form.Control>
-        </Form.Group>
-
-        <Form.Group className='my-2' controlId='postalCode'>
-          <Form.Label>Postal Code</Form.Label>
-          <Form.Control
-            type='text'
-            placeholder='Enter postal code'
-            value={postalCode}
-            required
-            onChange={(e) => setPostalCode(e.target.value)}
-          ></Form.Control>
-        </Form.Group>
-
-        <Form.Group className='my-2' controlId='country'>
-          <Form.Label>Country</Form.Label>
-          <Form.Control
-            type='text'
-            placeholder='Enter country'
-            value={country}
-            required
-            onChange={(e) => setCountry(e.target.value)}
-          ></Form.Control>
-        </Form.Group>
-
-        <Button type='submit' variant='primary'>
-          Continue
-        </Button>
-      </Form>
-    </FormContainer>
+      <FormContainer>
+        <h1 className='h3 mb-4'>Shipping address</h1>
+        <Form onSubmit={submitHandler}>
+          {FIELDS.map(([key, label, autoComplete, max]) => (
+            <Form.Group className='mb-3' controlId={key} key={key}>
+              <Form.Label>{label}</Form.Label>
+              <Form.Control
+                type='text'
+                required
+                maxLength={max}
+                autoComplete={autoComplete}
+                value={form[key]}
+                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+              />
+            </Form.Group>
+          ))}
+          <div className='d-grid'>
+            <Button type='submit' size='lg'>
+              Continue to payment
+            </Button>
+          </div>
+        </Form>
+      </FormContainer>
+    </>
   );
 };
 
