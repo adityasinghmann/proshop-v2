@@ -107,6 +107,25 @@ export const createOrderBody = z.object({
   paymentMethod: z.enum(PAYMENT_METHODS),
 });
 
+export const orderListQuery = paginationQuery.extend({
+  status: z
+    .enum(['pending', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded'])
+    .optional(),
+});
+
+export const orderStatusBody = z.object({
+  status: z.enum(['shipped', 'delivered', 'cancelled', 'refunded']),
+  reason: z.string().trim().max(200).optional(),
+});
+
+export const cancelOrderBody = z
+  .object({ reason: z.string().trim().max(200).optional() })
+  .optional();
+
+export const analyticsQuery = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+
 export const payOrderBody = z
   .object({
     paypalOrderId: z.string().trim().min(1).max(64).optional(),

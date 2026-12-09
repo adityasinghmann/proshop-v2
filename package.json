@@ -22,7 +22,8 @@
     "seed:destroy": "node backend/seeder.js -d",
     "setup": "npm install && npm install --prefix frontend",
     "test:api": "vitest run",
-    "assets": "node scripts/generate-assets.mjs"
+    "assets": "node scripts/generate-assets.mjs",
+    "migrate:orders": "node backend/scripts/migrateOrderStatus.js"
   },
   "author": "Aditya (https://github.com/adityasinghmann)",
   "license": "MIT",

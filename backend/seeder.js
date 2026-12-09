@@ -8,6 +8,8 @@ import products, { seedReviews } from './data/products.js';
 import User from './models/userModel.js';
 import Product from './models/productModel.js';
 import './models/orderModel.js';
+import './models/orderEventModel.js';
+import './models/webhookEventModel.js';
 
 if (config.isProd && process.env.SEED_ALLOW_PRODUCTION !== 'true') {
   logger.error(
@@ -18,7 +20,9 @@ if (config.isProd && process.env.SEED_ALLOW_PRODUCTION !== 'true') {
 
 async function wipe() {
   await Promise.all(
-    Object.values(mongoose.models).map((m) => m.deleteMany({}))
+    Object.values(mongoose.models).map((m) =>
+      m.deleteMany({}, { allowAuditMutation: true })
+    )
   );
 }
 
@@ -43,14 +47,24 @@ async function importData() {
   const customers = created.filter((u) => !u.isAdmin);
   await Product.insertMany(
     products.map((p) => {
-      const reviews = (seedReviews[p.name] ?? []).map(([rating, comment], i) => {
-        const author = customers[i % customers.length];
-        return { name: author.name, user: author._id, rating, comment };
-      });
+      const reviews = (seedReviews[p.name] ?? []).map(
+        ([rating, comment], i) => {
+          const author = customers[i % customers.length];
+          return { name: author.name, user: author._id, rating, comment };
+        }
+      );
       const rating = reviews.length
-        ? Math.round((reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 100) / 100
+        ? Math.round(
+            (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 100
+          ) / 100
         : 0;
-      return { ...p, user: admin._id, reviews, numReviews: reviews.length, rating };
+      return {
+        ...p,
+        user: admin._id,
+        reviews,
+        numReviews: reviews.length,
+        rating,
+      };
     })
   );
   logger.info(
