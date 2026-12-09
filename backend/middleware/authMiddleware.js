@@ -1,40 +1,29 @@
-import jwt from 'jsonwebtoken';
 import asyncHandler from './asyncHandler.js';
 import User from '../models/userModel.js';
+import { forbidden, unauthorized } from '../lib/httpError.js';
+import { COOKIE_NAME, verifyToken } from '../utils/generateToken.js';
 
-// User must be authenticated
-const protect = asyncHandler(async (req, res, next) => {
-  let token;
+// User must be authenticated (JWT in httpOnly cookie)
+export const protect = asyncHandler(async (req, _res, next) => {
+  const token = req.cookies?.[COOKIE_NAME];
+  if (!token) throw unauthorized('Not authorized, no token');
 
-  // Read JWT from the 'jwt' cookie
-  token = req.cookies.jwt;
-
-  if (token) {
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      req.user = await User.findById(decoded.userId).select('-password');
-
-      next();
-    } catch (error) {
-      console.error(error);
-      res.status(401);
-      throw new Error('Not authorized, token failed');
-    }
-  } else {
-    res.status(401);
-    throw new Error('Not authorized, no token');
+  let decoded;
+  try {
+    decoded = verifyToken(token);
+  } catch {
+    throw unauthorized('Not authorized, token failed');
   }
+
+  const user = await User.findById(decoded.userId).select('-password');
+  if (!user) throw unauthorized('Not authorized, user no longer exists');
+
+  req.user = user;
+  next();
 });
 
-// User must be an admin
-const admin = (req, res, next) => {
-  if (req.user && req.user.isAdmin) {
-    next();
-  } else {
-    res.status(401);
-    throw new Error('Not authorized as an admin');
-  }
+// User must be an admin (authenticated but not allowed => 403)
+export const admin = (req, _res, next) => {
+  if (req.user?.isAdmin) return next();
+  next(forbidden('Not authorized as an admin'));
 };
-
-export { protect, admin };

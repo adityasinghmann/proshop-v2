@@ -1,22 +1,8 @@
-import bcrypt from 'bcryptjs';
-
+// Passwords are assigned by the seeder (from env or generated).
 const users = [
-  {
-    name: 'Admin User',
-    email: 'admin@email.com',
-    password: bcrypt.hashSync('123456', 10),
-    isAdmin: true,
-  },
-  {
-    name: 'John Doe',
-    email: 'john@email.com',
-    password: bcrypt.hashSync('123456', 10),
-  },
-  {
-    name: 'Jane Doe',
-    email: 'jane@email.com',
-    password: bcrypt.hashSync('123456', 10),
-  },
+  { name: 'Admin User', email: 'admin@example.com', isAdmin: true },
+  { name: 'John Doe', email: 'john@example.com' },
+  { name: 'Jane Doe', email: 'jane@example.com' },
 ];
 
 export default users;

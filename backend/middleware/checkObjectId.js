@@ -1,21 +1,18 @@
-// @ts-check
-import { isValidObjectId } from 'mongoose';
+import { Types } from 'mongoose';
+import { badRequest } from '../lib/httpError.js';
 
-/**
- * Checks if the req.params.id is a valid Mongoose ObjectId.
- *
- * @param {import('express').Request} req - The Express request object.
- * @param {import('express').Response} res - The Express response object.
- * @param {import('express').NextFunction} next - The Express next middleware function.
- * @throws {Error} Throws an error if the ObjectId is invalid.
- */
+export const isObjectId = (id) =>
+  typeof id === 'string' &&
+  Types.ObjectId.isValid(id) &&
+  String(new Types.ObjectId(id)) === id.toLowerCase();
 
-function checkObjectId(req, res, next) {
-  if (!isValidObjectId(req.params.id)) {
-    res.status(404);
-    throw new Error(`Invalid ObjectId of:  ${req.params.id}`);
+// Rejects malformed ids with 400 before they reach a query (avoids CastError
+// 500s and the 12-char-string false positives of mongoose.isValidObjectId).
+export default function checkObjectId(req, _res, next) {
+  if (!isObjectId(req.params.id)) {
+    return next(
+      badRequest(`Invalid id: ${String(req.params.id).slice(0, 40)}`)
+    );
   }
   next();
 }
-
-export default checkObjectId;
